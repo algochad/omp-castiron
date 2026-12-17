@@ -6053,6 +6053,13 @@ export class ModelRegistry {
 		}
 
 		if (config.models && config.models.length > 0) {
+			// A provider that owns a /login flow resolves its key from the
+			// credential store (or the env fallback installed below), not from
+			// this config string: that string names an env var, and an unset one
+			// resolves to its literal text. Baking it into the overlay's
+			// Authorization header would shadow the resolved credential, which
+			// the adapter only sets when no Authorization is present.
+			const overlayApiKey = config.oauth !== undefined ? undefined : config.apiKey;
 			// Build model overlays that persist across refresh() cycles
 			const newOverlays: CustomModelOverlay[] = [];
 			for (const modelDef of config.models) {
@@ -6061,7 +6068,7 @@ export class ModelRegistry {
 					config.baseUrl!,
 					resolveProviderApi(config),
 					config.headers,
-					config.apiKey,
+					overlayApiKey,
 					config.authHeader,
 					config.compat,
 					undefined,

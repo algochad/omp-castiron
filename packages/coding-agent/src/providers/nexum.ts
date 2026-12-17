@@ -168,8 +168,6 @@ export const NEXUM_PROVIDER_CONFIG: ProviderConfigInput = {
 	baseUrl: NEXUM_BASE_URL,
 	api: "openai-completions",
 	authHeader: true,
-	// The env var is the fallback: a key stored by `/login nexum` wins over it.
-	apiKey: "NEXUM_API_KEY",
 	oauth: {
 		name: "Nexum (Dialagram)",
 		async login(callbacks) {

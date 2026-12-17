@@ -17,8 +17,10 @@ describe("nexum provider", () => {
 		expect(NEXUM_PROVIDER_CONFIG.oauth?.name).toBe("Nexum (Dialagram)");
 	});
 
-	test("falls back to the environment key", () => {
-		expect(NEXUM_PROVIDER_CONFIG.apiKey).toBe("NEXUM_API_KEY");
+	test("takes the key from the credential store, not a literal env var name", () => {
+		// A literal env var name in the provider config is resolved as the key
+		// itself, which shadows the stored credential and sends a bogus bearer.
+		expect(NEXUM_PROVIDER_CONFIG.apiKey).toBeUndefined();
 	});
 
 	test("ships a static roster so the provider works offline", () => {

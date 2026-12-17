@@ -11,6 +11,9 @@ import { PROVIDER_REGISTRY } from "./registry";
 type KeyResolver = string | (() => string | undefined);
 
 const LEGACY_ENV_KEYS: Record<string, KeyResolver> = {
+	// The Nexum (Dialagram) router, a provider of this fork that is not a registry
+	// provider def.
+	nexum: "NEXUM_API_KEY",
 	// Non-provider / search-tool keys and API-name keys not modeled as registry provider defs.
 	"azure-openai-responses": "AZURE_OPENAI_API_KEY",
 	jina: "JINA_API_KEY",
