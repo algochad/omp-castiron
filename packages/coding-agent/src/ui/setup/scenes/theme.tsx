@@ -36,9 +36,10 @@ interface ThemeItem {
 }
 
 const CURATED: readonly ThemeItem[] = [
-	{ value: "auto", label: "Match terminal", detail: "Titanium in dark terminals, Light in light terminals" },
-	{ value: "theme:titanium", label: "Titanium", detail: "Default dark theme" },
+	{ value: "auto", label: "Match terminal", detail: "Castiron in dark terminals, Light in light terminals" },
+	{ value: "theme:castiron", label: "Castiron", detail: "Default dark theme" },
 	{ value: "theme:light", label: "Light", detail: "Default light theme" },
+	{ value: "theme:titanium", label: "Titanium" },
 	{ value: "colorblind", label: "Colorblind colors", detail: "Adjust red/green contrast" },
 	{ value: "ansi", label: "ANSI-safe", detail: "ASCII glyphs with the dark terminal theme" },
 	{ value: "browse", label: "Browse all…", detail: "Show every built-in and custom theme" },
@@ -91,6 +92,7 @@ class ThemeSceneModel {
 	}
 
 	#curatedFor(theme: string): string {
+		if (theme === "castiron") return "theme:castiron";
 		if (theme === "titanium") return "theme:titanium";
 		if (theme === "light") return "theme:light";
 		return "auto";
@@ -174,7 +176,7 @@ class ThemeSceneModel {
 		if (!look || this.#finished) return;
 		this.#finished = true;
 		if (value === "auto") {
-			host.saveTheme("dark", "titanium");
+			host.saveTheme("dark", "castiron");
 			host.saveTheme("light", "light");
 		} else if (value === "colorblind") host.saveColorBlindMode(true);
 		else if (value === "ansi") {

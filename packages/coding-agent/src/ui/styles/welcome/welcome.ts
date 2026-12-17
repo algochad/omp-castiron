@@ -119,16 +119,24 @@ function paintWelcome(node: UiNode, cx: PaintContext): Block {
 	const version = theme.style("dim", `v${look.version}`);
 	const hasLockup = room >= LOGO_WIDTH + LOCKUP_GAP + Math.max(WORDMARK_WIDTH, visibleWidth(version));
 	let art: readonly string[] = [];
+	// The row the version sits on, which differs per layout.
+	let versionRowIndex = -1;
+	// The wordmark is wide; when the logo cannot sit beside it, the wordmark
+	// still stands on its own rather than dropping the brand entirely.
 	if (hasLockup) {
 		const beside = ["", ...WORDMARK.map(row => theme.style("text strong", row)), version];
 		art = logo.map((row, index) => `${row}${spaces(LOCKUP_GAP)}${beside[index] ?? ""}`);
+		versionRowIndex = VERSION_ROW;
+	} else if (room >= WORDMARK_WIDTH) {
+		art = [...WORDMARK.map(row => theme.style("text strong", row)), version];
+		versionRowIndex = WORDMARK.length;
 	} else if (room >= LOGO_WIDTH) art = logo;
 	const rows = centered(art, width);
-	const versionRow = rows[VERSION_ROW];
+	const versionRow = versionRowIndex >= 0 ? rows[versionRowIndex] : undefined;
 	if (hasLockup && look.update && versionRow !== undefined) {
 		const free = width - 2 - visibleWidth(versionRow);
 		const form = updateForms(theme, look.update).find(candidate => visibleWidth(candidate) <= free);
-		if (form) rows[VERSION_ROW] = `${versionRow} ${form}`;
+		if (form) rows[versionRowIndex] = `${versionRow} ${form}`;
 	}
 	if (width >= TIP_MIN_COLUMNS) {
 		const phase = look.isNew && look.introStart !== null ? cx.now() / NEW_GLOW_MS : 0;

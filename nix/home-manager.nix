@@ -34,7 +34,7 @@ in
         `home-manager switch`.
       '';
       example = {
-        theme.dark = "titanium";
+        theme.dark = "castiron";
         startup.quiet = true;
       };
     };

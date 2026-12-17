@@ -8,6 +8,7 @@
 ### Changed
 
 - Spotlight `:raw` reads now come back exactly as read. A multi-line `:raw` read over ~12k characters shows its first lines verbatim and names the range to read next, instead of being cut by relevance.
+- The default dark theme is now `castiron`, a warm iron-and-ember palette. Pick another one in Settings → Appearance → Theme, or set `theme.dark` in your config.
 
 ### Fixed
 

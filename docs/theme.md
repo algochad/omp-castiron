@@ -225,7 +225,7 @@ In auto mode the terminal's appearance picks the slot. The service follows the t
 
 Current defaults (definitions in `packages/coding-agent/src/modes/settings.ts`):
 
-- `theme.dark = "titanium"`
+- `theme.dark = "castiron"`
 - `theme.light = "light"`
 - `symbolPreset = "unicode"`
 - `colorBlindMode = false`

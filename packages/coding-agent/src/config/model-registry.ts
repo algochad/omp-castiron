@@ -36,6 +36,7 @@ import {
 	setRuntimeProviderRule,
 } from "@oh-my-pi/pi-catalog/compat/cascade";
 import { setFallbackProviderImageBudget } from "@oh-my-pi/snapcompact";
+import { NEXUM_PROVIDER_CONFIG, NEXUM_PROVIDER_ID } from "../providers/nexum";
 import {
 	collapseBuiltVariants,
 	collapsedVariantAliasRevision,
@@ -1024,6 +1025,11 @@ export class ModelRegistry {
 		}
 		// Load config and cache-backed layers synchronously in the constructor.
 		this.#loadModels();
+		// The Nexum (Dialagram) router is a provider of this fork, not an
+		// extension: it is registered here so every entry point (the session,
+		// `omp models`, `omp login`) sees the same provider, its `/login` flow
+		// and its live model roster.
+		if (!this.#owner) this.#registerProvider(NEXUM_PROVIDER_ID, NEXUM_PROVIDER_CONFIG, undefined);
 		if (!hasRuntimeProviderRules()) {
 			this.#startupCatalog = {
 				descriptor: readComposedCatalogDescriptor(this.#cacheDbPath),

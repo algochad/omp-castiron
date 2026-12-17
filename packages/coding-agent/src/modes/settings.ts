@@ -81,7 +81,7 @@ export const cfgThemeDark = register({
 	id: "theme.dark",
 	prepaint: true,
 	type: "string",
-	default: "titanium",
+	default: "castiron",
 	ui: {
 		tab: "appearance",
 		group: "Theme",

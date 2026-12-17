@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added the `castiron` built-in theme: a warm iron-and-ember dark palette with its own 16-color ANSI palette, so colored Markdown and subagent names stay inside the theme.
+
 ## [19.7.1] - 2026-12-17
 
 ### Added

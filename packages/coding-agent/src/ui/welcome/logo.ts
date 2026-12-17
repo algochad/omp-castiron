@@ -4,6 +4,7 @@
  * intro animation (the gradient sweeping round while a highlight crosses it).
  */
 import type { ColorDepth } from "@oh-my-pi/pi-tui/theme/color";
+import { CASTIRON_WORDMARK, CASTIRON_WORDMARK_WIDTH } from "./wordmark";
 
 /** The block-grid logo. */
 export const LOGO: readonly string[] = ["████████████", "   ██  ██   ", "   ██  ██   ", "   ▒▒  ██   ", "       ██   "];
@@ -11,21 +12,21 @@ export const LOGO: readonly string[] = ["████████████", 
 /** Columns of {@link LOGO}. */
 export const LOGO_WIDTH = 12;
 
-/** The `omp` wordmark in half-blocks, set beside the logo from its second row (the `p` descends a row). */
-export const WORDMARK: readonly string[] = ["▄▀▀▄ █▀▄▀▄ █▀▀▄", "▀▄▄▀ █ █ █ █▄▄▀", "           █"];
+/** The `castiron` wordmark in half-blocks, set beside the logo from its second row. */
+export const WORDMARK: readonly string[] = CASTIRON_WORDMARK;
 
 /** Columns of {@link WORDMARK}. */
-export const WORDMARK_WIDTH = 15;
+export const WORDMARK_WIDTH = CASTIRON_WORDMARK_WIDTH;
 
-/** Gradient stops along the diagonal (truecolor). */
+/** Gradient stops along the diagonal (truecolor): the CastIron orange, ember and white. */
 const STOPS: readonly (readonly [number, number, number])[] = [
-	[248, 79, 204],
-	[147, 98, 244],
-	[0, 219, 228],
+	[255, 138, 61],
+	[255, 196, 107],
+	[247, 248, 250],
 ];
 
 /** The gradient on the 256-color palette. */
-const RAMP_256 = [206, 170, 134, 99, 69, 74, 44];
+const RAMP_256 = [208, 215, 231, 223, 215, 231, 255];
 
 /** Half-width of the highlight band along the diagonal. */
 const SHINE_HALF_WIDTH = 0.18;
