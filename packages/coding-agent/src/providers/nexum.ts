@@ -39,14 +39,7 @@ const DEFAULT_CONTEXT_WINDOW = 200_000;
  * one-to-one onto it. "minimal" folds into "low": the router rejects
  * "minimal" on the Qwen-family models it fronts.
  */
-const NEXUM_EFFORTS = [
-	Effort.Minimal,
-	Effort.Low,
-	Effort.Medium,
-	Effort.High,
-	Effort.XHigh,
-	Effort.Max,
-] as const;
+const NEXUM_EFFORTS = [Effort.Minimal, Effort.Low, Effort.Medium, Effort.High, Effort.XHigh, Effort.Max] as const;
 
 const NEXUM_EFFORT_MAP: Partial<Record<Effort, string>> = {
 	[Effort.Minimal]: "low",

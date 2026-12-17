@@ -1,10 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import {
-	NEXUM_BASE_URL,
-	NEXUM_PROVIDER_CONFIG,
-	NEXUM_PROVIDER_ID,
-	fetchNexumModels,
-} from "../src/providers/nexum";
+import { Effort } from "@oh-my-pi/pi-catalog/effort";
+import { NEXUM_BASE_URL, NEXUM_PROVIDER_CONFIG, NEXUM_PROVIDER_ID, fetchNexumModels } from "../src/providers/nexum";
 
 describe("nexum provider", () => {
 	test("is registered under the nexum id", () => {
@@ -35,21 +31,23 @@ describe("nexum provider", () => {
 	test("every model carries the effort levels the router accepts", () => {
 		for (const model of NEXUM_PROVIDER_CONFIG.models ?? []) {
 			expect(model.thinking?.mode).toBe("effort");
-			expect(model.thinking?.efforts).toContain("high");
-			expect(model.thinking?.efforts).toContain("xhigh");
+			expect(model.thinking?.efforts).toContain(Effort.High);
+			expect(model.thinking?.efforts).toContain(Effort.XHigh);
 		}
 	});
 
 	test("the effort level reaches the router as reasoning_effort", () => {
 		// Without this the router drops the level silently.
-		const compat = NEXUM_PROVIDER_CONFIG.models?.[0]?.compat;
+		const compat = NEXUM_PROVIDER_CONFIG.models?.[0]?.compat as
+			| { supportsReasoningEffort?: boolean; reasoningEffortMap?: Record<string, string> }
+			| undefined;
 		expect(compat?.supportsReasoningEffort).toBe(true);
-		expect(compat?.reasoningEffortMap?.high).toBe("high");
+		expect(compat?.reasoningEffortMap?.[Effort.High]).toBe("high");
 	});
 
 	test("a rejected key is reported, not swallowed", async () => {
 		const original = globalThis.fetch;
-		globalThis.fetch = (async () => new Response("nope", { status: 401 })) as typeof fetch;
+		globalThis.fetch = (async () => new Response("nope", { status: 401 })) as unknown as typeof globalThis.fetch;
 		try {
 			await expect(fetchNexumModels("dgr_bad")).rejects.toThrow(/HTTP 401/);
 		} finally {
@@ -59,7 +57,8 @@ describe("nexum provider", () => {
 
 	test("an unexpected payload is reported", async () => {
 		const original = globalThis.fetch;
-		globalThis.fetch = (async () => new Response(JSON.stringify({ models: [] }), { status: 200 })) as typeof fetch;
+		globalThis.fetch = (async () =>
+			new Response(JSON.stringify({ models: [] }), { status: 200 })) as unknown as typeof globalThis.fetch;
 		try {
 			await expect(fetchNexumModels("dgr_x")).rejects.toThrow(/unexpected/);
 		} finally {

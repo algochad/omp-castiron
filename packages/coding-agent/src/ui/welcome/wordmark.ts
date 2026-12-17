@@ -61,7 +61,9 @@ function renderGlyph(glyph: Glyph): string[] {
  * instead of breaking the alignment.
  */
 export function renderWordmark(word: string): string[] {
-	const glyphs = [...word.toUpperCase()].map(letter => GLYPHS[letter] ?? ["     ", "     ", "     ", "     ", "     "]);
+	const glyphs = [...word.toUpperCase()].map(
+		letter => GLYPHS[letter] ?? ["     ", "     ", "     ", "     ", "     "],
+	);
 	const rendered = glyphs.map(renderGlyph);
 	const height = rendered.reduce((max, glyph) => Math.max(max, glyph.length), 0);
 	const rows: string[] = [];
