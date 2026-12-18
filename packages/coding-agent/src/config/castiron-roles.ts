@@ -43,6 +43,11 @@ export const CASTIRON_PRESET_NAME = "castiron";
  * | task | nexum/qwen-3.8-max | max | Subagent fan-out on the router |
  * | advisor | minimax-code/MiniMax-M4 | max | Reviews the other model's output |
  * | judge | minimax-code/MiniMax-M4 | high | Evals need the strongest available |
+ * | vision | minimax-code/MiniMax-M3.1-Flash | low | Image understanding; fast and capable |
+ * | commit | minimax-code/MiniMax-M3.1-Flash | low | Commit message generation |
+ * | tiny | minimax-code/MiniMax-M3.1-Flash | low | Tiny tasks and completions |
+ * | memory | minimax-code/MiniMax-M3.1-Flash | low | Memory operations |
+ * | widget | minimax-code/MiniMax-M3.1-Flash | low | Widget rendering |
  */
 export const CASTIRON_PRESET: ModelPreset = {
 	modelRoles: {
@@ -53,6 +58,11 @@ export const CASTIRON_PRESET: ModelPreset = {
 		task: "nexum/qwen-3.8-max:max",
 		advisor: "minimax-code/MiniMax-M4:max",
 		judge: "minimax-code/MiniMax-M4:high",
+		vision: "minimax-code/MiniMax-M3.1-Flash:low",
+		commit: "minimax-code/MiniMax-M3.1-Flash:low",
+		tiny: "minimax-code/MiniMax-M3.1-Flash:low",
+		memory: "minimax-code/MiniMax-M3.1-Flash:low",
+		widget: "minimax-code/MiniMax-M3.1-Flash:low",
 	},
 };
 
@@ -70,6 +80,11 @@ export const CASTIRON_FALLBACK_CHAINS: Record<string, string[]> = {
 	task: ["minimax-code/MiniMax-M4", "nexum/qwen-3.8-omni-flash", "minimax/MiniMax-M4"],
 	advisor: ["nexum/qwen-3.8-max", "minimax/MiniMax-M4"],
 	judge: ["minimax-code/MiniMax-M3.1-Flash", "nexum/deepseek-v4.1-flash", "minimax/MiniMax-M3.1-Flash"],
+	vision: ["nexum/qwen-3.8-omni-flash", "nexum/meta-muse-spark-1.3", "minimax/MiniMax-M3.1-Flash"],
+	commit: ["nexum/qwen-3.8-omni-flash", "nexum/deepseek-v4.1-flash", "minimax/MiniMax-M3.1-Flash"],
+	tiny: ["nexum/qwen-3.8-omni-flash", "nexum/deepseek-v4.1-flash", "minimax/MiniMax-M3.1-Flash"],
+	memory: ["nexum/qwen-3.8-omni-flash", "nexum/deepseek-v4.1-flash", "minimax/MiniMax-M3.1-Flash"],
+	widget: ["nexum/qwen-3.8-omni-flash", "nexum/deepseek-v4.1-flash", "minimax/MiniMax-M3.1-Flash"],
 };
 
 /**
