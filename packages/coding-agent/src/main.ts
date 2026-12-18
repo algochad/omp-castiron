@@ -54,6 +54,7 @@ import {
 	startupSessionModelPreset,
 	unsavedModelPresetWarning,
 } from "./config/model-presets";
+import { autoApplyCastironPreset, registerCastironPreset } from "./config/castiron-roles";
 import { formatModelSelectorValue, MAX_THINKING_SUFFIX_OPTIONS, splitThinkingSuffix } from "./config/model-selector";
 import { registerDebugSignal } from "./debug/debug-request";
 import { sanitizeDisplayWarnings } from "./utils/render-utils";
@@ -610,10 +611,13 @@ export function createAcpSessionFactory(args: AcpSessionFactoryOptions): AcpSess
 		// A long-running ACP server outlives rule and context-file edits; each session/new re-reads them.
 		resetCapabilities();
 		const nextSettings = await args.settings.cloneForCwd(cwd);
+		registerCastironPreset(nextSettings);
 		// The clone carries the launch cwd's preset: put it on this workspace's before its scope and default resolve.
-		nextSettings.setSessionModelPreset(
-			startupSessionModelPreset(nextSettings, undefined, args.baseOptions.modelPreset),
-		);
+		let sessionPreset = startupSessionModelPreset(nextSettings, undefined, args.baseOptions.modelPreset);
+		if (sessionPreset === undefined && args.baseOptions.modelPreset === undefined) {
+			sessionPreset = autoApplyCastironPreset(nextSettings, provider => args.authStorage.credentials.list(provider).length > 0);
+		}
+		nextSettings.setSessionModelPreset(sessionPreset);
 		const hydrateStartupModelCaches = args.modelRegistry.createStartupModelCacheHydrator();
 		const nextOptions = { ...args.baseOptions, hydrateStartupModelCaches };
 		if (args.parsedArgs.models === undefined) {
@@ -1926,6 +1930,11 @@ export async function runRootCommand(
 			exitWithError(`Error: ${message}`);
 		}
 
+		// CastIron built-in preset: own it in the runtime layer so the listing,
+		// `/modelpreset switch castiron` and the session role merge see it without
+		// writing to the user's config.
+		registerCastironPreset(settingsInstance);
+
 		// Runtime overrides (not persisted). `--auto-approve`/`--yolo` without `--approval-mode` sets yolo so
 		// setup-time checks see it too.
 		const approvalMode = parsedArgs.approvalMode || (parsedArgs.autoApprove ? "yolo" : undefined);
@@ -2208,7 +2217,27 @@ export async function runRootCommand(
 			);
 		}
 		const buildStartupSessionOptions = async (manager: SessionManager | undefined) => {
-			const preset = startupSessionModelPreset(settingsInstance, manager?.getModelPreset(), parsedArgs.preset);
+			let preset = startupSessionModelPreset(settingsInstance, manager?.getModelPreset(), parsedArgs.preset);
+			// CastIron built-in roles: a fresh session on neither a recorded preset, a
+			// `--preset` flag, nor explicit role flags starts on the built-in `castiron`
+			// preset when both subscriptions are authenticated, and gets its
+			// cross-provider fallback chains. A resumed session keeps its own preset.
+			if (
+				preset === undefined &&
+				parsedArgs.preset === undefined &&
+				// A resumed session that explicitly left its preset (`/modelpreset clear`
+				// records `null`) keeps config roles; only a session with no preset at all
+				// is eligible for the built-in.
+				manager?.getModelPreset() === undefined &&
+				!parsedArgs.smol &&
+				!parsedArgs.slow &&
+				!parsedArgs.plan
+			) {
+				// `credentials.list` covers every stored credential type — an API-key
+				// login (`/login nexum`, `/login minimax-code`) is not an `oauth` entry,
+				// so an oauth-filtered helper would never see these subs.
+				preset = autoApplyCastironPreset(settingsInstance, provider => authStorage.credentials.list(provider).length > 0);
+			}
 			if (!sameSessionModelPreset(preset, settingsInstance.sessionModelPreset)) {
 				settingsInstance.setSessionModelPreset(preset);
 				scopedModels = await resolveStartupScopedModels();

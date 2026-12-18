@@ -24,14 +24,8 @@ import { errorMessage, isRecord, sanitizeText } from "@oh-my-pi/pi-utils";
 import type { AgentSession } from "../session/agent-session";
 import { cfgDefaultThinkingLevel } from "../session/settings";
 import { pickDefaultAvailableModel, resolveModelRoleValue, scopeAllowList } from "./model-resolver";
-import {
-	cfgModelPreset,
-	cfgModelPresets,
-	cfgModelRoles,
-	hasSessionModelPresetEdits,
-	type ModelPreset,
-	type SessionModelPreset,
-} from "./model-settings";
+import { cfgModelPreset, cfgModelPresets, cfgModelRoles, hasSessionModelPresetEdits, type ModelPreset, type SessionModelPreset } from "./model-settings";
+import { applyCastironFallbackChains, CASTIRON_PRESET_NAME } from "./castiron-roles";
 import type { Settings, SettingProvenance } from "./settings";
 
 /** Preset names: a letter, then letters, digits, `-` or `_` (the model hub's role-name rule). */
@@ -408,6 +402,8 @@ async function applyModelPresetLocked(
 
 	cfgModelRoles.clearOverride(settings);
 	session.setModelPreset(target);
+	// Switching onto the built-in installs its cross-provider retry chains too.
+	if (name === CASTIRON_PRESET_NAME) applyCastironFallbackChains(settings);
 	if (name === undefined) cfgModelPreset.unset(settings);
 	else cfgModelPreset.set(settings, name);
 	if (session.scopedModelsFromSettings) await session.refreshScopedModels();
