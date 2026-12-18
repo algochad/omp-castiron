@@ -25,7 +25,7 @@ import type { AgentSession } from "../session/agent-session";
 import { cfgDefaultThinkingLevel } from "../session/settings";
 import { pickDefaultAvailableModel, resolveModelRoleValue, scopeAllowList } from "./model-resolver";
 import { cfgModelPreset, cfgModelPresets, cfgModelRoles, hasSessionModelPresetEdits, type ModelPreset, type SessionModelPreset } from "./model-settings";
-import { applyCastironFallbackChains, CASTIRON_PRESET_NAME } from "./castiron-roles";
+import { applyCastironFallbackChains, CASTIRON_PRESET_NAME, registerCastironPreset } from "./castiron-roles";
 import type { Settings, SettingProvenance } from "./settings";
 
 /** Preset names: a letter, then letters, digits, `-` or `_` (the model hub's role-name rule). */
@@ -89,9 +89,17 @@ export function startupSessionModelPreset(
 	recorded: SessionModelPreset | null | undefined,
 	requested: string | undefined,
 ): SessionModelPreset | undefined {
-	if (requested !== undefined) return { preset: requested };
+	// Make the fork's built-in preset visible to every session-start path, including
+	// resumed and SDK sessions that never run the CLI's startup hook.
+	registerCastironPreset(settings);
+	if (requested !== undefined) {
+		if (requested === CASTIRON_PRESET_NAME) applyCastironFallbackChains(settings);
+		return { preset: requested };
+	}
 	if (recorded === null) return undefined;
-	return recorded ?? defaultSessionModelPreset(settings);
+	const preset = recorded ?? defaultSessionModelPreset(settings);
+	if (preset?.preset === CASTIRON_PRESET_NAME) applyCastironFallbackChains(settings);
+	return preset;
 }
 
 /**
