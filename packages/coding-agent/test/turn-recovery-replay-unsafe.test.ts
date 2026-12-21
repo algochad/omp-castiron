@@ -799,6 +799,8 @@ describe("TurnRecovery replay-unsafe output classification", () => {
 		"The socket connection was closed unexpectedly before the response completed",
 		// A proxy that cuts the upstream stream substitutes an in-band error frame for the missing terminal event.
 		"Anthropic stream envelope error: error frame received before message_stop (type=server_error code=upstream_stream_truncated): [upstream stream truncated (no completion event; 0 text chars)]",
+		// The Nexum (Dialagram) router reports a mid-stream upstream interruption in-band.
+		"DialagramRouter upstream stream interrupted. Please retry. (router_upstream_stream_interrupted)",
 	])("resumes committed text after %s", errorMessage => {
 		const message = stalledTextTurn(undefined, errorMessage);
 		const { recovery, continues } = continuationHost(message);

@@ -154,8 +154,10 @@ const PREMATURE_STREAM_CLOSE_ERROR_RE =
 	/(?:stream closed before a (?:finish_reason|terminal response event)|Codex stream ended before terminal completion event|Cursor stream ended before turnEnded)/i;
 // A gateway's in-band error frame standing in for a cut upstream stream
 // (`code=upstream_stream_truncated`, as Codex and Anthropic diagnostics render
-// it): the transport, not the model, ended the turn.
-const GATEWAY_STREAM_TRUNCATION_ERROR_RE = /\bcode=upstream_stream_truncated\b/;
+// it; Dialagram's router renders `router_upstream_stream_interrupted`): the
+// transport, not the model, ended the turn.
+const GATEWAY_STREAM_TRUNCATION_ERROR_RE =
+	/\bcode=upstream_stream_truncated\b|\brouter_upstream_stream_interrupted\b|\bupstream stream interrupted\b/i;
 
 /**
  * Bare abort sentinels with no provider reason: our own `"Request was aborted"`
@@ -2226,6 +2228,7 @@ export class TurnRecovery {
 			return false;
 		}
 		return (
+			GATEWAY_STREAM_TRUNCATION_ERROR_RE.test(errorMessage) ||
 			AIError.isStreamEnvelopeTruncationText(errorMessage) ||
 			HTTP2_STREAM_RESET_ERROR_RE.test(errorMessage) ||
 			AIError.PYTHON_HTTP2_STREAM_RESET_PATTERN.test(errorMessage) ||
