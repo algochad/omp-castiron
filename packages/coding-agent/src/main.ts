@@ -615,7 +615,10 @@ export function createAcpSessionFactory(args: AcpSessionFactoryOptions): AcpSess
 		// The clone carries the launch cwd's preset: put it on this workspace's before its scope and default resolve.
 		let sessionPreset = startupSessionModelPreset(nextSettings, undefined, args.baseOptions.modelPreset);
 		if (sessionPreset === undefined && args.baseOptions.modelPreset === undefined) {
-			sessionPreset = autoApplyCastironPreset(nextSettings, provider => args.authStorage.credentials.list(provider).length > 0);
+			sessionPreset = autoApplyCastironPreset(
+				nextSettings,
+				provider => args.authStorage.credentials.list(provider).length > 0,
+			);
 		}
 		nextSettings.setSessionModelPreset(sessionPreset);
 		const hydrateStartupModelCaches = args.modelRegistry.createStartupModelCacheHydrator();
@@ -2244,7 +2247,10 @@ export async function runRootCommand(
 				// `credentials.list` covers every stored credential type — an API-key
 				// login (`/login nexum`, `/login minimax-code`) is not an `oauth` entry,
 				// so an oauth-filtered helper would never see these subs.
-				preset = autoApplyCastironPreset(settingsInstance, provider => authStorage.credentials.list(provider).length > 0);
+				preset = autoApplyCastironPreset(
+					settingsInstance,
+					provider => authStorage.credentials.list(provider).length > 0,
+				);
 			}
 			if (!sameSessionModelPreset(preset, settingsInstance.sessionModelPreset)) {
 				settingsInstance.setSessionModelPreset(preset);

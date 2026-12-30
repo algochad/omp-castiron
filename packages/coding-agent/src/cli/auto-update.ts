@@ -30,12 +30,7 @@ import type { Subprocess } from "bun";
 import { spawnDetached } from "../subprocess/detached";
 import { resolveWorkerSpawnCmd, workerEnvFromParent } from "../subprocess/worker-client";
 import { runCastironUpdate, verifyCastironInstalledVersion } from "./castiron-update";
-import {
-	canSelfUpdate,
-	syncRelayAfterVerifiedUpdate,
-	type UpdateOutcome,
-	type UpdateProgress,
-} from "./update-cli";
+import { canSelfUpdate, syncRelayAfterVerifiedUpdate, type UpdateOutcome, type UpdateProgress } from "./update-cli";
 import { AUTO_UPDATE_WORKER_ARG } from "./worker-selectors";
 
 /** Env var carrying the version the spawning launch's check offered. */
