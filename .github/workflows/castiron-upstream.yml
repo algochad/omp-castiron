@@ -132,14 +132,24 @@ jobs:
             echo
             echo "Pushing the merge to \`main\` builds and publishes the next release automatically."
           } > "${body}"
-          existing="$(gh issue list --state open --search "in:title ${title}" --json number --jq '.[0].number // empty')"
-          if [ -n "${existing}" ]; then
-            gh issue comment "${existing}" --body-file "${body}"
+          if [ "$(gh api "repos/${GITHUB_REPOSITORY}" --jq .has_issues)" = "true" ]; then
+            existing="$(gh issue list --state open --search "in:title ${title}" --json number --jq '.[0].number // empty' || true)"
+            if [ -n "${existing}" ]; then
+              gh issue comment "${existing}" --body-file "${body}"
+            else
+              gh issue create --title "${title}" --body-file "${body}" --assignee "${GITHUB_REPOSITORY_OWNER}" \
+                || gh issue create --title "${title}" --body-file "${body}"
+            fi
+            echo "::warning::Upstream ${REF} conflicts with CastIron changes; issue updated."
           else
-            gh issue create --title "${title}" --body-file "${body}" --assignee "${GITHUB_REPOSITORY_OWNER}" \
-              || gh issue create --title "${title}" --body-file "${body}"
+            {
+              echo "## ${title}"
+              echo
+              cat "${body}"
+            } >> "${GITHUB_STEP_SUMMARY}"
+            echo "::error::Upstream ${REF} conflicts with CastIron changes (${conflicts}). Resolve the merge manually and push to main; see the job summary."
+            exit 1
           fi
-          echo "::warning::Upstream ${REF} conflicts with CastIron changes; issue updated."
 
   release:
     name: Build and publish the synced release
