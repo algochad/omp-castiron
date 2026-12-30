@@ -5,8 +5,8 @@
 import chalk from "@oh-my-pi/pi-utils/chalk";
 import { Command, Flags } from "@oh-my-pi/pi-utils/cli";
 import { updateHelp as commandHelp } from "../cli/command-help";
+import { runCastironUpdate } from "../cli/castiron-update";
 import * as pluginCli from "../cli/plugin-cli";
-import * as updateCli from "../cli/update-cli";
 import { CliUsageError } from "../cli/usage-error";
 import { initTheme } from "../ui/theme/service";
 
@@ -20,7 +20,7 @@ export default class Update extends Command {
 		stable: Flags.boolean({ description: "Switch back to the stable channel", default: false }),
 	};
 
-	static examples = ["omp update", "omp update --check", "omp update --canary"];
+	static examples = ["castiron update", "castiron update --check", "castiron upgrade"];
 
 	async run(): Promise<void> {
 		const { flags } = await this.parse(Update);
@@ -30,7 +30,7 @@ export default class Update extends Command {
 			await pluginCli.runPluginCommand({ action: "upgrade", args: [], flags: flags.check ? { dryRun: true } : {} });
 		} else {
 			try {
-				await updateCli.runUpdateCommand({
+				await runCastironUpdate({
 					force: flags.force,
 					check: flags.check,
 					channel: flags.canary ? "canary" : flags.stable ? "stable" : undefined,

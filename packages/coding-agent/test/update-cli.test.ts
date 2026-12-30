@@ -4,6 +4,7 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import type { BuildAnswer, BuildPatch, Fetch } from "@oh-my-pi/pi-coding-agent/cli/build-service";
+import * as castironUpdate from "@oh-my-pi/pi-coding-agent/cli/castiron-update";
 import * as pluginCli from "@oh-my-pi/pi-coding-agent/cli/plugin-cli";
 import * as updateCli from "@oh-my-pi/pi-coding-agent/cli/update-cli";
 import Update from "@oh-my-pi/pi-coding-agent/commands/update";
@@ -125,7 +126,7 @@ describe("update command plugin dispatch", () => {
 	it("routes -l to plugin upgrade and other flags to the app updater", async () => {
 		const config: CliConfig = { bin: "omp", version: "0.0.0-test", commands: new Map() };
 		const pluginSpy = spyOn(pluginCli, "runPluginCommand").mockResolvedValue(undefined);
-		const updateSpy = spyOn(updateCli, "runUpdateCommand").mockResolvedValue({ kind: "current" });
+		const updateSpy = spyOn(castironUpdate, "runCastironUpdate").mockResolvedValue({ kind: "current" });
 
 		await new Update(["-l"], config).run();
 		expect(pluginSpy).toHaveBeenCalledWith({ action: "upgrade", args: [], flags: {} });

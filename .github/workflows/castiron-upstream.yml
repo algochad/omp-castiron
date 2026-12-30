@@ -1,0 +1,150 @@
+name: CastIron upstream sync
+
+# Tracks releases of the upstream omp fork (can1357/oh-my-pi). Daily (and on
+# demand) it checks the newest upstream release against the fork's version
+# (packages/utils/package.json, what `castiron --version` reports):
+#
+#   - newer + clean merge: merge the upstream release into main, push, then run
+#     castiron-release.yml to build and publish the updated binary. Every
+#     installed CastIron picks the release up with `castiron update`.
+#   - newer + conflicts: abort the merge and open (or update) a GitHub issue
+#     naming the conflicting files and the commands to resolve them by hand.
+#     Once the manual merge lands on main, the release workflow publishes it.
+#   - same or older: no-op.
+on:
+  schedule:
+    - cron: "43 6 * * *"
+  workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: Upstream release tag to merge (default latest can1357/oh-my-pi release)
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: castiron-upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync upstream omp release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      synced: ${{ steps.merge.outputs.synced }}
+    steps:
+      - name: Checkout fork main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Resolve upstream target
+        id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_REF: ${{ inputs.upstream_ref }}
+        run: |
+          set -euo pipefail
+          if [ -n "${UPSTREAM_REF}" ]; then
+            ref="${UPSTREAM_REF}"
+          else
+            ref="$(gh api repos/can1357/oh-my-pi/releases/latest --jq .tag_name)"
+          fi
+          if ! [[ "${ref}" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+            echo "::error::upstream_ref must be a release tag like v19.9.0 (got '${ref}')"
+            exit 1
+          fi
+          current="$(node -p "require('./packages/utils/package.json').version")"
+          upstream_version="${ref#v}"
+          echo "ref=${ref}" >> "${GITHUB_OUTPUT}"
+          echo "current=${current}" >> "${GITHUB_OUTPUT}"
+          echo "upstream_version=${upstream_version}" >> "${GITHUB_OUTPUT}"
+          if bun -e "process.exit(Bun.semver.order('${upstream_version}', '${current}') > 0 ? 0 : 1)"; then
+            echo "newer=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "::notice::Fork is at ${current}; newest upstream release is ${upstream_version}"
+            echo "newer=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Merge upstream release
+        id: merge
+        if: steps.detect.outputs.newer == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ steps.detect.outputs.ref }}
+          CURRENT: ${{ steps.detect.outputs.current }}
+          UPSTREAM_VERSION: ${{ steps.detect.outputs.upstream_version }}
+        run: |
+          set -euo pipefail
+          echo "synced=false" >> "${GITHUB_OUTPUT}"
+          git config user.name "castiron-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/can1357/oh-my-pi.git
+          if ! git fetch --no-tags upstream "refs/tags/${REF}"; then
+            git fetch --no-tags upstream "${REF}"
+          fi
+          remote_ref="$(git rev-parse FETCH_HEAD)"
+          if git merge-base --is-ancestor "${remote_ref}" HEAD; then
+            echo "::notice::Upstream ${REF} is already merged into main"
+            exit 0
+          fi
+          if git merge --no-edit --no-ff "${remote_ref}"; then
+            git push origin HEAD:refs/heads/main
+            echo "synced=true" >> "${GITHUB_OUTPUT}"
+            echo "Merged upstream ${REF} into main"
+            exit 0
+          fi
+          conflicts="$(git diff --name-only --diff-filter=U | tr '\n' ' ')"
+          git merge --abort
+          title="Upstream omp ${UPSTREAM_VERSION} needs a manual merge"
+          body="${RUNNER_TEMP}/conflict-body.md"
+          {
+            echo "The scheduled CastIron upstream sync could not merge \`${REF}\` automatically."
+            echo
+            echo "- Upstream version: \`${UPSTREAM_VERSION}\`"
+            echo "- Fork version: \`${CURRENT}\`"
+            echo "- Upstream commit: \`${remote_ref}\`"
+            echo
+            echo "Conflicting files:"
+            echo
+            echo '```'
+            echo "${conflicts}" | tr ' ' '\n'
+            echo '```'
+            echo
+            echo "Resolve locally:"
+            echo
+            echo '```bash'
+            echo "git fetch https://github.com/can1357/oh-my-pi.git 'refs/tags/${REF}'"
+            echo "git merge FETCH_HEAD"
+            echo "# resolve conflicts, run tests, push to main"
+            echo '```'
+            echo
+            echo "Pushing the merge to \`main\` builds and publishes the next release automatically."
+          } > "${body}"
+          existing="$(gh issue list --state open --search "in:title ${title}" --json number --jq '.[0].number // empty')"
+          if [ -n "${existing}" ]; then
+            gh issue comment "${existing}" --body-file "${body}"
+          else
+            gh issue create --title "${title}" --body-file "${body}" --assignee "${GITHUB_REPOSITORY_OWNER}" \
+              || gh issue create --title "${title}" --body-file "${body}"
+          fi
+          echo "::warning::Upstream ${REF} conflicts with CastIron changes; issue updated."
+
+  release:
+    name: Build and publish the synced release
+    needs: sync
+    if: needs.sync.outputs.synced == 'true'
+    uses: ./.github/workflows/castiron-release.yml
+    with:
+      ref: main

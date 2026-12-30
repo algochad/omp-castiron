@@ -29,13 +29,12 @@ import {
 import type { Subprocess } from "bun";
 import { spawnDetached } from "../subprocess/detached";
 import { resolveWorkerSpawnCmd, workerEnvFromParent } from "../subprocess/worker-client";
+import { runCastironUpdate, verifyCastironInstalledVersion } from "./castiron-update";
 import {
 	canSelfUpdate,
-	runUpdateCommand,
 	syncRelayAfterVerifiedUpdate,
 	type UpdateOutcome,
 	type UpdateProgress,
-	verifyInstalledVersion,
 } from "./update-cli";
 import { AUTO_UPDATE_WORKER_ARG } from "./worker-selectors";
 
@@ -275,7 +274,7 @@ async function settle(outcome: UpdateOutcome): Promise<StateUpdate> {
 		case "unsupported":
 			return { phase: "failed", error: outcome.reason };
 		case "installed": {
-			const { actual, path: launcher } = await verifyInstalledVersion(outcome.version);
+			const { actual, path: launcher } = await verifyCastironInstalledVersion(outcome.version);
 			if (actual !== undefined && compareVersions(actual, VERSION) > 0) {
 				// The installer already synced an exact verification. The worker also
 				// accepts a different newer version (e.g. a concurrent package update).
@@ -346,7 +345,7 @@ export async function runAutoUpdateWorker(): Promise<never> {
 	await put({ phase: "checking" });
 	let final: StateUpdate;
 	try {
-		final = await settle(await runUpdateCommand({ force: false, check: false, onProgress }));
+		final = await settle(await runCastironUpdate({ force: false, check: false, onProgress }));
 	} catch (err) {
 		final = { phase: "failed", version, error: err instanceof Error ? err.message : String(err) };
 	}
