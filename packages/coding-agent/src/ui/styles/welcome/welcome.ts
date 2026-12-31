@@ -18,7 +18,7 @@ import { replaceTabs, spaces, visibleWidth, wrap } from "@oh-my-pi/pi-tui/text/w
 import type { ColorDepth } from "@oh-my-pi/pi-tui/theme/color";
 import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
 import type { TspText } from "@oh-my-pi/pi-wire";
-import { INTRO_MS, introLogo, LOGO_WIDTH, WORDMARK, WORDMARK_WIDTH } from "../../welcome/logo";
+import { INTRO_MS, introLogo, LOGO_WIDTH, themeStops, WORDMARK, WORDMARK_WIDTH } from "../../welcome/logo";
 import { updatePercent, updateTone, type VersionUpdate, type WelcomeLook } from "../../welcome/welcome";
 
 /** Columns between the logo and the wordmark. */
@@ -115,7 +115,7 @@ function paintWelcome(node: UiNode, cx: PaintContext): Block {
 	const depth = theme.depth;
 	// Reading the clock only while the intro runs keeps the resting card still.
 	const elapsed = look.introStart === null ? INTRO_MS : cx.reduceMotion ? INTRO_MS : cx.now(true) - look.introStart;
-	const logo = introLogo(Math.max(0, elapsed) / INTRO_MS, depth);
+	const logo = introLogo(Math.max(0, elapsed) / INTRO_MS, depth, themeStops(theme));
 	const version = theme.style("dim", `v${look.version}`);
 	const hasLockup = room >= LOGO_WIDTH + LOCKUP_GAP + Math.max(WORDMARK_WIDTH, visibleWidth(version));
 	let art: readonly string[] = [];

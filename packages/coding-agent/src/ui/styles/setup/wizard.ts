@@ -14,7 +14,7 @@ import type { UiNode } from "@oh-my-pi/pi-tui";
 import { type Block, defineRolePainter, type Hit, type PaintContext } from "@oh-my-pi/pi-tui/term/paint";
 import { defineRoleWidget } from "@oh-my-pi/pi-tui/term/widgets";
 import { truncate } from "@oh-my-pi/pi-tui/text/width";
-import { gradientArt, LOGO } from "../../welcome/logo";
+import { gradientArt, LOGO, themeStops } from "../../welcome/logo";
 import { centered, splashRows, starRow } from "./splash";
 
 /** Terminal facts of the wizard root. */
@@ -50,7 +50,8 @@ function headRows(cx: PaintContext, term: SceneFrameTerm): string[] {
 	const indent = " ".repeat(BODY_INDENT);
 	const room = Math.max(1, width - BODY_INDENT);
 	const rows = [""];
-	for (const row of gradientArt(LOGO, "truecolor")) rows.push(truncate(centered(row, width), width));
+	for (const row of gradientArt(LOGO, "truecolor", 0, undefined, themeStops(theme)))
+		rows.push(truncate(centered(row, width), width));
 	rows.push(centered(theme.style("strong", theme.fg("accent", "omp")), width));
 	rows.push(centered(theme.fg("muted", term.step), width));
 	rows.push("");
@@ -109,7 +110,8 @@ function paintOutro(node: UiNode, cx: PaintContext): Block {
 	const height = cx.height ?? 30;
 	const elapsed = Math.max(0, cx.now() - (term?.at ?? 0));
 	const content: string[] = [];
-	for (const row of gradientArt(LOGO, "truecolor")) content.push(centered(row, width));
+	for (const row of gradientArt(LOGO, "truecolor", 0, undefined, themeStops(theme)))
+		content.push(centered(row, width));
 	content.push("");
 	content.push(centered(theme.fg("success", `${theme.symbols.symbol("status.success")} Setup saved`), width));
 	content.push(centered(theme.fg("muted", "Handing off to the normal CLI…"), width));
