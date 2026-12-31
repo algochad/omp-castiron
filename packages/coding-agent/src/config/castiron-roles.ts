@@ -1,49 +1,86 @@
 /**
  * CastIron built-in model role configuration.
  *
- * Ships with the fork as the default role assignment for a user who has both a
- * MiniMax subscription and a Nexum (Dialagram) router subscription. At startup
- * the preset and its cross-provider fallback chains are installed into the
- * runtime settings layer (never persisted to config.yml), so:
+ * Ships three built-in presets in the runtime `modelPresets` layer (never
+ * persisted to config.yml), so `/modelpreset switch` works out of the box:
  *
- * - `/modelpreset switch castiron` works out of the box, and
- * - new sessions start on it automatically when both subscriptions are
- *   authenticated and the user has configured no roles or preset of their own.
+ * - `castiron`: mixed MiniMax + Nexum, auto-applied when both subscriptions
+ *   are authenticated;
+ * - `castiron-minimax`: MiniMax only, auto-applied when only MiniMax is
+ *   authenticated;
+ * - `castiron-nexum`: Nexum only, auto-applied when only Nexum is
+ *   authenticated.
  *
- * Design principle: one strong model per tier, load split across the two
- * subscriptions, every role with a cross-provider fallback chain so neither
- * subscription is a single point of failure.
+ * A fresh session starts on the preset matching the providers it has stored
+ * credentials for when the user configured no roles or default preset of their
+ * own. A user-defined preset of the same name (or a `null` tombstone) wins
+ * over the built-in one.
  *
- * MiniMax models are pinned to `minimax-code` (the Token Plan — the subscription
- * this preset targets). A bare `MiniMax-M4` role selector resolves against the
- * whole catalog and lands on a keyless `anthropic`-wire alias row, so the role
- * resolver cannot authenticate it; the provider-pinned id resolves to the
- * credential-holding row. The fallback chains add the `minimax` (PAYG) variant
- * so a user logged into the API key rather than the Token Plan is still served.
- * Nexum models are pinned because the router serves several of them under ids
- * that also exist in other catalogs.
+ * Cost priority: price decides every role assignment. The cheapest model that
+ * meets a role's effort bar takes the high-volume roles (`default`, `smol`,
+ * `tiny`, `memory`, `widget`, `commit`, `vision`, `task`), and the expensive
+ * strongest model is reserved for `slow`, `plan`, `advisor` and `judge`, where
+ * an error costs more than the tokens. `task` is fan-out, so it stays on the
+ * cheap model even at `max` effort. Fallback chains are ordered cheapest-first
+ * and never leave the preset's provider set, so an outage of one subscription
+ * cannot fall into a provider that preset does not cover.
+ *
+ * Pricing at the time of writing (USD per million tokens, input/output):
+ * MiniMax-M3.1-Flash $0.15/$0.60, MiniMax-M3 $0.30/$1.20, MiniMax-M4
+ * $0.80/$3.10. Nexum's models carry cost 0 in the catalog because the router
+ * is a flat subscription, so within a Nexum preset capability and speed decide
+ * the tier: flash/omni models for the light roles, `qwen-3.8-max` for the
+ * heavy ones.
+ *
+ * MiniMax models are pinned to `minimax-code` (the Token Plan) because a bare
+ * `MiniMax-M4` selector resolves against the whole catalog and can land on a
+ * keyless `anthropic`-wire alias row; the fallback chains add the `minimax`
+ * (PAYG) variant so a user logged into the API key is still served. Nexum
+ * models are pinned because the router serves several ids that also exist in
+ * other catalogs.
  */
 import { cfgModelPreset, cfgModelPresets, type ModelPreset, type SessionModelPreset } from "./model-settings";
 import { cfgRetryFallbackChains } from "../session/settings";
 import type { Settings } from "./settings";
 
-/** The built-in preset's name in the runtime `modelPresets` layer. */
+/** The mixed MiniMax + Nexum preset's name in the runtime `modelPresets` layer. */
 export const CASTIRON_PRESET_NAME = "castiron";
+/** The MiniMax-only preset's name. */
+export const CASTIRON_MINIMAX_PRESET_NAME = "castiron-minimax";
+/** The Nexum-only preset's name. */
+export const CASTIRON_NEXUM_PRESET_NAME = "castiron-nexum";
+
+/** Every built-in preset name. */
+export const CASTIRON_PRESET_NAMES = [
+	CASTIRON_PRESET_NAME,
+	CASTIRON_MINIMAX_PRESET_NAME,
+	CASTIRON_NEXUM_PRESET_NAME,
+] as const;
+
+/** A built-in preset name. */
+export type CastironPresetName = (typeof CASTIRON_PRESET_NAMES)[number];
+
+/** Whether `name` is one of the built-in presets. */
+export function isCastironPresetName(name: string): name is CastironPresetName {
+	return (CASTIRON_PRESET_NAMES as readonly string[]).includes(name);
+}
 
 /**
- * The built-in `castiron` preset: role assignments with thinking effort baked
- * into the selector string (`model:effort`).
+ * The built-in `castiron` preset: the mixed MiniMax + Nexum assignment. The
+ * router's flat-cost models and MiniMax's cheapest reasoning model cover the
+ * high-volume roles; `MiniMax-M4` is reserved for `slow`, `plan`, `advisor` and
+ * `judge`.
  *
  * | Role | Model | Effort | Rationale |
  * |---|---|---|---|
- * | default | nexum/deepseek-v4.1-flash | medium | General-task king; foreground loop |
- * | slow | minimax-code/MiniMax-M4 | max | Strongest model; hard reasoning + advisor |
- * | smol | minimax-code/MiniMax-M3.1-Flash | low | Fastest-but-strong; tiny/memory/widget inherit |
+ * | default | nexum/deepseek-v4.1-flash | medium | Flat-cost router; foreground loop |
+ * | slow | minimax-code/MiniMax-M4 | max | Strongest model; hard reasoning |
+ * | smol | minimax-code/MiniMax-M3.1-Flash | low | Cheapest MiniMax tier ($0.15/$0.60) |
  * | plan | minimax-code/MiniMax-M4 | high | Planning wants depth |
- * | task | nexum/qwen-3.8-max | max | Subagent fan-out on the router |
+ * | task | nexum/qwen-3.8-max | max | Flat-cost router; subagent fan-out stays cheap |
  * | advisor | minimax-code/MiniMax-M4 | max | Reviews the other model's output |
  * | judge | minimax-code/MiniMax-M4 | high | Evals need the strongest available |
- * | vision | minimax-code/MiniMax-M3.1-Flash | low | Image understanding; fast and capable |
+ * | vision | minimax-code/MiniMax-M3.1-Flash | low | Image understanding at the cheapest tier |
  * | commit | minimax-code/MiniMax-M3.1-Flash | low | Commit message generation |
  * | tiny | minimax-code/MiniMax-M3.1-Flash | low | Tiny tasks and completions |
  * | memory | minimax-code/MiniMax-M3.1-Flash | low | Memory operations |
@@ -67,103 +104,218 @@ export const CASTIRON_PRESET: ModelPreset = {
 };
 
 /**
- * Built-in fallback chains for castiron roles. Each chain crosses providers so
- * one subscription outage never silences a tier. Keyed by role name; values are
- * ordered model selectors tried after the primary fails (the primary itself is
- * in {@link CASTIRON_PRESET}).
+ * The built-in `castiron-minimax` preset: MiniMax providers only. The cheapest
+ * capable MiniMax model (`MiniMax-M3.1-Flash`, $0.15/$0.60) takes every
+ * high-volume role, including `task` at `max`; `MiniMax-M4` ($0.80/$3.10) is
+ * reserved for `slow`, `plan`, `advisor` and `judge`.
  */
-export const CASTIRON_FALLBACK_CHAINS: Record<string, string[]> = {
-	default: ["minimax-code/MiniMax-M4", "nexum/qwen-3.8-max", "minimax/MiniMax-M4"],
-	slow: ["nexum/qwen-3.8-max", "minimax-code/MiniMax-M3", "minimax/MiniMax-M4"],
-	smol: ["nexum/qwen-3.8-omni-flash", "nexum/meta-muse-spark-1.3", "minimax/MiniMax-M3.1-Flash"],
-	plan: ["nexum/qwen-3.8-max", "minimax-code/MiniMax-M3", "minimax/MiniMax-M4"],
-	task: ["minimax-code/MiniMax-M4", "nexum/qwen-3.8-omni-flash", "minimax/MiniMax-M4"],
-	advisor: ["nexum/qwen-3.8-max", "minimax/MiniMax-M4"],
-	judge: ["minimax-code/MiniMax-M3.1-Flash", "nexum/deepseek-v4.1-flash", "minimax/MiniMax-M3.1-Flash"],
-	vision: ["nexum/qwen-3.8-omni-flash", "nexum/meta-muse-spark-1.3", "minimax/MiniMax-M3.1-Flash"],
-	commit: ["nexum/qwen-3.8-omni-flash", "nexum/deepseek-v4.1-flash", "minimax/MiniMax-M3.1-Flash"],
-	tiny: ["nexum/qwen-3.8-omni-flash", "nexum/deepseek-v4.1-flash", "minimax/MiniMax-M3.1-Flash"],
-	memory: ["nexum/qwen-3.8-omni-flash", "nexum/deepseek-v4.1-flash", "minimax/MiniMax-M3.1-Flash"],
-	widget: ["nexum/qwen-3.8-omni-flash", "nexum/deepseek-v4.1-flash", "minimax/MiniMax-M3.1-Flash"],
+export const CASTIRON_MINIMAX_PRESET: ModelPreset = {
+	modelRoles: {
+		default: "minimax-code/MiniMax-M3.1-Flash:high",
+		slow: "minimax-code/MiniMax-M4:max",
+		smol: "minimax-code/MiniMax-M3.1-Flash:low",
+		plan: "minimax-code/MiniMax-M4:high",
+		task: "minimax-code/MiniMax-M3.1-Flash:max",
+		advisor: "minimax-code/MiniMax-M4:max",
+		judge: "minimax-code/MiniMax-M4:high",
+		vision: "minimax-code/MiniMax-M3.1-Flash:low",
+		commit: "minimax-code/MiniMax-M3.1-Flash:low",
+		tiny: "minimax-code/MiniMax-M3.1-Flash:low",
+		memory: "minimax-code/MiniMax-M3.1-Flash:low",
+		widget: "minimax-code/MiniMax-M3.1-Flash:low",
+	},
+};
+
+/**
+ * The built-in `castiron-nexum` preset: Nexum router only. Every model is on
+ * the same flat subscription, so the fast/omni models take the light roles and
+ * `qwen-3.8-max` takes the heavy ones.
+ */
+export const CASTIRON_NEXUM_PRESET: ModelPreset = {
+	modelRoles: {
+		default: "nexum/deepseek-v4.1-flash:medium",
+		slow: "nexum/qwen-3.8-max:max",
+		smol: "nexum/qwen-3.8-omni-flash:low",
+		plan: "nexum/qwen-3.8-max:high",
+		task: "nexum/qwen-3.8-max:max",
+		advisor: "nexum/qwen-3.8-max:max",
+		judge: "nexum/qwen-3.8-max:high",
+		vision: "nexum/qwen-3.8-omni-flash:low",
+		commit: "nexum/qwen-3.8-omni-flash:low",
+		tiny: "nexum/qwen-3.8-omni-flash:low",
+		memory: "nexum/qwen-3.8-omni-flash:low",
+		widget: "nexum/qwen-3.8-omni-flash:low",
+	},
+};
+
+/** Every built-in preset by name. */
+export const CASTIRON_PRESETS: Readonly<Record<CastironPresetName, ModelPreset>> = {
+	[CASTIRON_PRESET_NAME]: CASTIRON_PRESET,
+	[CASTIRON_MINIMAX_PRESET_NAME]: CASTIRON_MINIMAX_PRESET,
+	[CASTIRON_NEXUM_PRESET_NAME]: CASTIRON_NEXUM_PRESET,
+};
+
+/** Every role the built-in presets assign. */
+export const CASTIRON_ROLES = [
+	"default",
+	"slow",
+	"smol",
+	"plan",
+	"task",
+	"advisor",
+	"judge",
+	"vision",
+	"commit",
+	"tiny",
+	"memory",
+	"widget",
+] as const;
+
+/**
+ * Built-in fallback chains per preset, keyed by role; values are ordered model
+ * selectors tried after the primary fails (the primary itself is in the
+ * preset). Every chain stays inside the preset's provider set and is ordered
+ * cheapest-first, so a fallback never silently switches to a more expensive
+ * tier while a cheaper one would serve.
+ */
+export const CASTIRON_FALLBACK_CHAINS: Readonly<
+	Record<CastironPresetName, Readonly<Record<string, readonly string[]>>>
+> = {
+	[CASTIRON_PRESET_NAME]: {
+		default: ["minimax-code/MiniMax-M3.1-Flash", "minimax/MiniMax-M3.1-Flash", "nexum/qwen-3.8-omni-flash"],
+		slow: ["nexum/qwen-3.8-max", "minimax/MiniMax-M4", "minimax-code/MiniMax-M3"],
+		smol: ["nexum/qwen-3.8-omni-flash", "minimax/MiniMax-M3.1-Flash", "nexum/meta-muse-spark-1.3"],
+		plan: ["nexum/qwen-3.8-max", "minimax/MiniMax-M4", "minimax-code/MiniMax-M3"],
+		task: ["nexum/qwen-3.8-max-thinking", "minimax-code/MiniMax-M3.1-Flash", "minimax/MiniMax-M3.1-Flash"],
+		advisor: ["nexum/qwen-3.8-max", "minimax/MiniMax-M4"],
+		judge: ["nexum/qwen-3.8-max", "minimax-code/MiniMax-M3.1-Flash", "minimax/MiniMax-M3.1-Flash"],
+		vision: ["nexum/qwen-3.8-omni-flash", "nexum/meta-muse-spark-1.3", "minimax/MiniMax-M3.1-Flash"],
+		commit: ["nexum/qwen-3.8-omni-flash", "minimax/MiniMax-M3.1-Flash", "nexum/deepseek-v4.1-flash"],
+		tiny: ["nexum/qwen-3.8-omni-flash", "minimax/MiniMax-M3.1-Flash", "nexum/deepseek-v4.1-flash"],
+		memory: ["nexum/qwen-3.8-omni-flash", "minimax/MiniMax-M3.1-Flash", "nexum/deepseek-v4.1-flash"],
+		widget: ["nexum/qwen-3.8-omni-flash", "minimax/MiniMax-M3.1-Flash", "nexum/deepseek-v4.1-flash"],
+	},
+	[CASTIRON_MINIMAX_PRESET_NAME]: {
+		default: ["minimax/MiniMax-M3.1-Flash", "minimax-code/MiniMax-M3", "minimax/MiniMax-M3"],
+		slow: ["minimax/MiniMax-M4", "minimax-code/MiniMax-M3", "minimax/MiniMax-M3"],
+		smol: ["minimax/MiniMax-M3.1-Flash", "minimax-code/MiniMax-M3", "minimax/MiniMax-M3"],
+		plan: ["minimax/MiniMax-M4", "minimax-code/MiniMax-M3", "minimax/MiniMax-M3"],
+		task: ["minimax/MiniMax-M3.1-Flash", "minimax-code/MiniMax-M4", "minimax/MiniMax-M4"],
+		advisor: ["minimax/MiniMax-M4", "minimax-code/MiniMax-M3", "minimax/MiniMax-M3"],
+		judge: ["minimax/MiniMax-M4", "minimax-code/MiniMax-M3.1-Flash", "minimax/MiniMax-M3.1-Flash"],
+		vision: ["minimax/MiniMax-M3.1-Flash", "minimax-code/MiniMax-M3", "minimax/MiniMax-M3"],
+		commit: ["minimax/MiniMax-M3.1-Flash", "minimax-code/MiniMax-M3", "minimax/MiniMax-M3"],
+		tiny: ["minimax/MiniMax-M3.1-Flash", "minimax-code/MiniMax-M3", "minimax/MiniMax-M3"],
+		memory: ["minimax/MiniMax-M3.1-Flash", "minimax-code/MiniMax-M3", "minimax/MiniMax-M3"],
+		widget: ["minimax/MiniMax-M3.1-Flash", "minimax-code/MiniMax-M3", "minimax/MiniMax-M3"],
+	},
+	[CASTIRON_NEXUM_PRESET_NAME]: {
+		default: ["nexum/qwen-3.8-omni-flash", "nexum/qwen-3.8-max", "nexum/meta-muse-spark-1.3"],
+		slow: ["nexum/qwen-3.8-max-thinking", "nexum/qwen-4-max-thinking", "nexum/qwen-3.7-max-thinking"],
+		smol: ["nexum/deepseek-v4.1-flash", "nexum/meta-muse-spark-1.3", "nexum/xiaomi-mimo-2.6"],
+		plan: ["nexum/qwen-3.8-max-thinking", "nexum/qwen-4-max-thinking", "nexum/qwen-3.7-max-thinking"],
+		task: ["nexum/qwen-3.8-max-thinking", "nexum/qwen-3.8-omni-flash", "nexum/deepseek-v4.1-flash"],
+		advisor: ["nexum/qwen-3.8-max-thinking", "nexum/qwen-4-max-thinking", "nexum/qwen-3.7-max-thinking"],
+		judge: ["nexum/deepseek-v4.1-flash", "nexum/qwen-3.8-omni-flash", "nexum/meta-muse-spark-1.3"],
+		vision: ["nexum/meta-muse-spark-1.3", "nexum/qwen-3.8-omni-flash", "nexum/deepseek-v4.1-flash"],
+		commit: ["nexum/deepseek-v4.1-flash", "nexum/qwen-3.8-omni-flash", "nexum/meta-muse-spark-1.3"],
+		tiny: ["nexum/deepseek-v4.1-flash", "nexum/qwen-3.8-omni-flash", "nexum/meta-muse-spark-1.3"],
+		memory: ["nexum/deepseek-v4.1-flash", "nexum/qwen-3.8-omni-flash", "nexum/meta-muse-spark-1.3"],
+		widget: ["nexum/deepseek-v4.1-flash", "nexum/qwen-3.8-omni-flash", "nexum/meta-muse-spark-1.3"],
+	},
 };
 
 /**
  * MiniMax provider ids that satisfy the subscription requirement: the Token Plan
  * (`minimax-code`, `minimax-code-cn`) or the PAYG key (`minimax`, `minimax-cn`).
  */
-const MINIMAX_PROVIDERS: readonly string[] = ["minimax-code", "minimax-code-cn", "minimax", "minimax-cn"];
+export const MINIMAX_PROVIDERS: readonly string[] = ["minimax-code", "minimax-code-cn", "minimax", "minimax-cn"];
 
 /**
- * Whether the castiron preset should be auto-applied: a MiniMax subscription
- * and the Nexum router both have stored credentials AND the user has not
- * configured their own modelRoles or modelPreset in a persisted layer.
+ * The built-in preset matching the authenticated providers: the mixed preset
+ * when both MiniMax and Nexum are available, else the one-provider preset,
+ * else none.
  */
-export function shouldAutoApplyCastiron(
-	authenticated: (provider: string) => boolean,
-	userHasRoles: boolean,
-	userHasPreset: boolean,
-): boolean {
-	if (userHasRoles || userHasPreset) return false;
-	const hasMinimax = MINIMAX_PROVIDERS.some(p => authenticated(p));
-	return hasMinimax && authenticated("nexum");
+export function castironPresetFor(authenticated: (provider: string) => boolean): CastironPresetName | undefined {
+	const hasMinimax = MINIMAX_PROVIDERS.some(provider => authenticated(provider));
+	const hasNexum = authenticated("nexum");
+	if (hasMinimax && hasNexum) return CASTIRON_PRESET_NAME;
+	if (hasMinimax) return CASTIRON_MINIMAX_PRESET_NAME;
+	if (hasNexum) return CASTIRON_NEXUM_PRESET_NAME;
+	return undefined;
 }
 
 /**
- * Install the built-in `castiron` preset into the runtime `modelPresets` layer so
- * every accessor (listing, `/modelpreset switch`, the settings merge that decides
- * roles) sees it as an owned preset — without writing to the user's config. A
- * `castiron` the user defined themselves (any layer, including a `null`
- * tombstone) is left untouched. False when the name was already taken.
+ * Install the built-in presets into the runtime `modelPresets` layer so every
+ * accessor (listing, `/modelpreset switch`, the settings merge that decides
+ * roles) sees them as owned presets — without writing to the user's config. A
+ * preset name the user defined themselves (any layer, including a `null`
+ * tombstone) is left untouched. False when every name was already taken.
  */
 export function registerCastironPreset(settings: Settings): boolean {
 	const existing = cfgModelPresets.get(settings);
-	// A user-defined `castiron` wins, tombstone included: the merged record holds
-	// the key for both a real entry and a `null`, so either skips registration.
-	if (Object.hasOwn(existing, CASTIRON_PRESET_NAME)) return false;
-	// Only the built-in key enters the runtime layer. The merged view deep-merges
-	// records per key, so presets saved to config later still show through and a
-	// `/modelpreset save` is never shadowed by a startup-time copy of the record.
-	cfgModelPresets.override(settings, { [CASTIRON_PRESET_NAME]: CASTIRON_PRESET });
+	// A user-defined name wins, tombstone included: the merged record holds the
+	// key for both a real entry and a `null`, so either skips registration.
+	const fresh: Record<string, ModelPreset> = {};
+	for (const name of CASTIRON_PRESET_NAMES) {
+		if (!Object.hasOwn(existing, name)) fresh[name] = CASTIRON_PRESETS[name];
+	}
+	if (Object.keys(fresh).length === 0) return false;
+	// Only the built-in keys enter the runtime layer. Keep whatever the runtime
+	// layer already held (a user's preset, a tombstone, another built-in's
+	// entry): the override replaces its whole record. Presets saved to config
+	// later still show through and a `/modelpreset save` is never shadowed by a
+	// startup-time copy of the record.
+	const runtime = (settings.ownOverrideValue(cfgModelPresets) as Record<string, ModelPreset> | undefined) ?? {};
+	cfgModelPresets.override(settings, { ...runtime, ...fresh });
 	return true;
 }
 
 /**
- * Install the castiron cross-provider fallback chains into the runtime
- * `retry.fallbackChains` layer. Roles come from the preset; only the chains are
- * written, so switching away later leaves no stale role assignments behind. An
- * existing chain for a role is never overwritten.
+ * Install the selected built-in preset's fallback chains into the runtime
+ * `retry.fallbackChains` layer. Built-in chains replace whatever built-in
+ * preset was installed before (so switching `castiron` → `castiron-nexum`
+ * never keeps a MiniMax fallback), while a chain the user configured in config
+ * for a role is never overwritten and runtime roles outside the built-in set
+ * (subagents) are kept.
  */
-export function applyCastironFallbackChains(settings: Settings): void {
-	const existing = cfgRetryFallbackChains.get(settings);
-	const next: Record<string, string[]> = { ...existing };
-	for (const [role, chain] of Object.entries(CASTIRON_FALLBACK_CHAINS)) {
-		if (!Object.hasOwn(next, role)) next[role] = chain;
+export function applyCastironFallbackChains(settings: Settings, preset: CastironPresetName): void {
+	const configured = (settings.underlyingValue(cfgRetryFallbackChains) as Record<string, string[]> | undefined) ?? {};
+	const runtime = (settings.ownOverrideValue(cfgRetryFallbackChains) as Record<string, string[]> | undefined) ?? {};
+	const chains = CASTIRON_FALLBACK_CHAINS[preset];
+	const next: Record<string, string[]> = { ...configured, ...runtime };
+	for (const role of CASTIRON_ROLES) {
+		// A chain the user configured under this setting keeps precedence.
+		if (Object.hasOwn(configured, role)) {
+			next[role] = configured[role]!;
+			continue;
+		}
+		const chain = chains[role];
+		if (chain) next[role] = [...chain];
+		else delete next[role];
 	}
 	cfgRetryFallbackChains.override(settings, next);
 }
 
 /**
- * The preset a fresh session starts on when the castiron conditions hold:
- * both subscriptions authenticated, no user-configured roles or default preset.
- * Registers the preset and installs its chains, then returns the session preset
- * to bind; undefined leaves the session on config roles alone. A `null`
- * tombstone on the name disables the built-in: nothing is bound.
+ * The preset a fresh session starts on: the built-in preset for the
+ * authenticated providers when the user configured no roles or default preset
+ * of their own. Registers the presets and installs the selected preset's
+ * chains, then returns the session preset to bind; undefined leaves the session
+ * on config roles alone. A `null` tombstone on the chosen name disables the
+ * built-in: nothing is bound.
  */
 export function autoApplyCastironPreset(
 	settings: Settings,
 	authenticated: (provider: string) => boolean,
 ): SessionModelPreset | undefined {
-	if (
-		!shouldAutoApplyCastiron(
-			authenticated,
-			Object.keys(settings.getModelRoles()).length > 0,
-			cfgModelPreset.get(settings) !== undefined,
-		)
-	) {
+	if (Object.keys(settings.getModelRoles()).length > 0 || cfgModelPreset.get(settings) !== undefined) {
 		return undefined;
 	}
+	const name = castironPresetFor(authenticated);
+	if (!name) return undefined;
 	registerCastironPreset(settings);
-	if (cfgModelPresets.get(settings)[CASTIRON_PRESET_NAME] == null) return undefined;
-	applyCastironFallbackChains(settings);
-	return { preset: CASTIRON_PRESET_NAME };
+	if (cfgModelPresets.get(settings)[name] == null) return undefined;
+	applyCastironFallbackChains(settings, name);
+	return { preset: name };
 }

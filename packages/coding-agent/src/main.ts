@@ -2232,9 +2232,10 @@ export async function runRootCommand(
 		const buildStartupSessionOptions = async (manager: SessionManager | undefined) => {
 			let preset = startupSessionModelPreset(settingsInstance, manager?.getModelPreset(), parsedArgs.preset);
 			// CastIron built-in roles: a fresh session on neither a recorded preset, a
-			// `--preset` flag, nor explicit role flags starts on the built-in `castiron`
-			// preset when both subscriptions are authenticated, and gets its
-			// cross-provider fallback chains. A resumed session keeps its own preset.
+			// `--preset` flag, nor explicit role flags starts on the built-in preset
+			// matching the authenticated providers (`castiron` when both MiniMax and
+			// Nexum are logged in, else the one-provider preset), with that preset's
+			// fallback chains. A resumed session keeps its own preset.
 			if (
 				preset === undefined &&
 				parsedArgs.preset === undefined &&

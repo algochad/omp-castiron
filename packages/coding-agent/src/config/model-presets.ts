@@ -36,7 +36,7 @@ import {
 	type ModelPreset,
 	type SessionModelPreset,
 } from "./model-settings";
-import { applyCastironFallbackChains, CASTIRON_PRESET_NAME, registerCastironPreset } from "./castiron-roles";
+import { applyCastironFallbackChains, isCastironPresetName, registerCastironPreset } from "./castiron-roles";
 import type { Settings, SettingProvenance } from "./settings";
 
 /** Preset names: a letter, then letters, digits, `-` or `_` (the model hub's role-name rule). */
@@ -104,12 +104,14 @@ export function startupSessionModelPreset(
 	// resumed and SDK sessions that never run the CLI's startup hook.
 	registerCastironPreset(settings);
 	if (requested !== undefined) {
-		if (requested === CASTIRON_PRESET_NAME) applyCastironFallbackChains(settings);
+		if (isCastironPresetName(requested)) applyCastironFallbackChains(settings, requested);
 		return { preset: requested };
 	}
 	if (recorded === null) return undefined;
 	const preset = recorded ?? defaultSessionModelPreset(settings);
-	if (preset?.preset === CASTIRON_PRESET_NAME) applyCastironFallbackChains(settings);
+	if (preset?.preset !== undefined && isCastironPresetName(preset.preset)) {
+		applyCastironFallbackChains(settings, preset.preset);
+	}
 	return preset;
 }
 
@@ -430,8 +432,8 @@ async function applyModelPresetLocked(
 
 	cfgModelRoles.clearOverride(settings);
 	session.setModelPreset(target);
-	// Switching onto the built-in installs its cross-provider retry chains too.
-	if (name === CASTIRON_PRESET_NAME) applyCastironFallbackChains(settings);
+	// Switching onto a built-in preset installs its own retry chains too.
+	if (name !== undefined && isCastironPresetName(name)) applyCastironFallbackChains(settings, name);
 	if (cfgModelRoleStorage.get(settings) !== "session") {
 		if (name === undefined) cfgModelPreset.unset(settings);
 		else cfgModelPreset.set(settings, name);
