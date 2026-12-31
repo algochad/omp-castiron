@@ -6,8 +6,8 @@
  *
  * - `castiron`: mixed MiniMax + Nexum, auto-applied when both subscriptions
  *   are authenticated;
- * - `castiron-minimax`: MiniMax only, auto-applied when only MiniMax is
- *   authenticated;
+ * - `castiron-minimax`: MiniMax lower/top tiers with DeepSeek Flash (Nexum)
+ *   in the middle, auto-applied when only MiniMax is authenticated;
  * - `castiron-nexum`: Nexum only, auto-applied when only Nexum is
  *   authenticated.
  *
@@ -104,18 +104,19 @@ export const CASTIRON_PRESET: ModelPreset = {
 };
 
 /**
- * The built-in `castiron-minimax` preset: MiniMax providers only. The cheapest
- * capable MiniMax model (`MiniMax-M3.1-Flash`, $0.15/$0.60) takes every
- * high-volume role, including `task` at `max`; `MiniMax-M4` ($0.80/$3.10) is
- * reserved for `slow`, `plan`, `advisor` and `judge`.
+ * The built-in `castiron-minimax` preset: three cost tiers. MiniMax
+ * `M3.1-Flash` ($0.15/$0.60, lower tier) covers cheap high-volume roles,
+ * `nexum/deepseek-v4.1-flash` (flat-cost middle tier) takes the foreground
+ * loop and task fan-out, and `MiniMax-M4` ($0.80/$3.10, top tier) is reserved
+ * for `slow`, `plan`, `advisor` and `judge`.
  */
 export const CASTIRON_MINIMAX_PRESET: ModelPreset = {
 	modelRoles: {
-		default: "minimax-code/MiniMax-M3.1-Flash:high",
+		default: "nexum/deepseek-v4.1-flash:medium",
 		slow: "minimax-code/MiniMax-M4:max",
 		smol: "minimax-code/MiniMax-M3.1-Flash:low",
 		plan: "minimax-code/MiniMax-M4:high",
-		task: "minimax-code/MiniMax-M3.1-Flash:max",
+		task: "nexum/deepseek-v4.1-flash:max",
 		advisor: "minimax-code/MiniMax-M4:max",
 		judge: "minimax-code/MiniMax-M4:high",
 		vision: "minimax-code/MiniMax-M3.1-Flash:low",
@@ -196,18 +197,18 @@ export const CASTIRON_FALLBACK_CHAINS: Readonly<
 		widget: ["nexum/qwen-3.8-omni-flash", "minimax/MiniMax-M3.1-Flash", "nexum/deepseek-v4.1-flash"],
 	},
 	[CASTIRON_MINIMAX_PRESET_NAME]: {
-		default: ["minimax/MiniMax-M3.1-Flash", "minimax-code/MiniMax-M3", "minimax/MiniMax-M3"],
-		slow: ["minimax/MiniMax-M4", "minimax-code/MiniMax-M3", "minimax/MiniMax-M3"],
-		smol: ["minimax/MiniMax-M3.1-Flash", "minimax-code/MiniMax-M3", "minimax/MiniMax-M3"],
-		plan: ["minimax/MiniMax-M4", "minimax-code/MiniMax-M3", "minimax/MiniMax-M3"],
-		task: ["minimax/MiniMax-M3.1-Flash", "minimax-code/MiniMax-M4", "minimax/MiniMax-M4"],
-		advisor: ["minimax/MiniMax-M4", "minimax-code/MiniMax-M3", "minimax/MiniMax-M3"],
-		judge: ["minimax/MiniMax-M4", "minimax-code/MiniMax-M3.1-Flash", "minimax/MiniMax-M3.1-Flash"],
-		vision: ["minimax/MiniMax-M3.1-Flash", "minimax-code/MiniMax-M3", "minimax/MiniMax-M3"],
-		commit: ["minimax/MiniMax-M3.1-Flash", "minimax-code/MiniMax-M3", "minimax/MiniMax-M3"],
-		tiny: ["minimax/MiniMax-M3.1-Flash", "minimax-code/MiniMax-M3", "minimax/MiniMax-M3"],
-		memory: ["minimax/MiniMax-M3.1-Flash", "minimax-code/MiniMax-M3", "minimax/MiniMax-M3"],
-		widget: ["minimax/MiniMax-M3.1-Flash", "minimax-code/MiniMax-M3", "minimax/MiniMax-M3"],
+		default: ["minimax-code/MiniMax-M3.1-Flash", "minimax/MiniMax-M3.1-Flash", "nexum/qwen-3.8-omni-flash"],
+		slow: ["nexum/qwen-3.8-max", "minimax/MiniMax-M4", "minimax-code/MiniMax-M3"],
+		smol: ["minimax/MiniMax-M3.1-Flash", "nexum/qwen-3.8-omni-flash", "minimax-code/MiniMax-M3"],
+		plan: ["nexum/qwen-3.8-max", "minimax/MiniMax-M4", "minimax-code/MiniMax-M3"],
+		task: ["minimax-code/MiniMax-M3.1-Flash", "nexum/qwen-3.8-max-thinking", "minimax/MiniMax-M3.1-Flash"],
+		advisor: ["nexum/qwen-3.8-max", "minimax/MiniMax-M4"],
+		judge: ["nexum/qwen-3.8-max", "minimax-code/MiniMax-M3.1-Flash", "minimax/MiniMax-M3.1-Flash"],
+		vision: ["minimax/MiniMax-M3.1-Flash", "nexum/qwen-3.8-omni-flash", "nexum/meta-muse-spark-1.3"],
+		commit: ["minimax/MiniMax-M3.1-Flash", "nexum/qwen-3.8-omni-flash", "nexum/deepseek-v4.1-flash"],
+		tiny: ["minimax/MiniMax-M3.1-Flash", "nexum/qwen-3.8-omni-flash", "nexum/deepseek-v4.1-flash"],
+		memory: ["minimax/MiniMax-M3.1-Flash", "nexum/qwen-3.8-omni-flash", "nexum/deepseek-v4.1-flash"],
+		widget: ["minimax/MiniMax-M3.1-Flash", "nexum/qwen-3.8-omni-flash", "nexum/deepseek-v4.1-flash"],
 	},
 	[CASTIRON_NEXUM_PRESET_NAME]: {
 		default: ["nexum/qwen-3.8-omni-flash", "nexum/qwen-3.8-max", "nexum/meta-muse-spark-1.3"],

@@ -59,7 +59,12 @@ describe("castiron built-in presets", () => {
 			...selectorsOf(CASTIRON_MINIMAX_PRESET.modelRoles),
 			...Object.values(CASTIRON_FALLBACK_CHAINS[CASTIRON_MINIMAX_PRESET_NAME]).flat(),
 		];
-		for (const selector of minimaxPreset) expect(MINIMAX_PROVIDERS).toContain(selectorProvider(selector));
+		for (const selector of minimaxPreset) {
+			const provider = selectorProvider(selector);
+			expect(MINIMAX_PROVIDERS.includes(provider) || provider === "nexum").toBe(true);
+		}
+		expect(minimaxPreset.some(selector => MINIMAX_PROVIDERS.includes(selectorProvider(selector)))).toBe(true);
+		expect(minimaxPreset.some(selector => selectorProvider(selector) === "nexum")).toBe(true);
 
 		const nexumPreset = [
 			...selectorsOf(CASTIRON_NEXUM_PRESET.modelRoles),
@@ -85,13 +90,9 @@ describe("castiron built-in presets", () => {
 		const minimaxSelectors = [
 			...selectorsOf(CASTIRON_MINIMAX_PRESET.modelRoles),
 			...Object.values(CASTIRON_FALLBACK_CHAINS[CASTIRON_MINIMAX_PRESET_NAME]).flat(),
-			...selectorsOf(CASTIRON_PRESET.modelRoles).filter(selector =>
-				MINIMAX_PROVIDERS.includes(selectorProvider(selector)),
-			),
-			...Object.values(CASTIRON_FALLBACK_CHAINS[CASTIRON_PRESET_NAME])
-				.flat()
-				.filter(selector => MINIMAX_PROVIDERS.includes(selectorProvider(selector))),
-		];
+			...selectorsOf(CASTIRON_PRESET.modelRoles),
+			...Object.values(CASTIRON_FALLBACK_CHAINS[CASTIRON_PRESET_NAME]).flat(),
+		].filter(selector => MINIMAX_PROVIDERS.includes(selectorProvider(selector)));
 		for (const selector of minimaxSelectors) {
 			const model = minimaxModels.get(`${selectorProvider(selector)}/${selectorModel(selector)}`);
 			expect(model, selector).toBeDefined();
@@ -106,6 +107,10 @@ describe("castiron built-in presets", () => {
 			...Object.values(CASTIRON_FALLBACK_CHAINS[CASTIRON_PRESET_NAME])
 				.flat()
 				.filter(selector => selectorProvider(selector) === "nexum"),
+			...selectorsOf(CASTIRON_MINIMAX_PRESET.modelRoles).filter(selector => selectorProvider(selector) === "nexum"),
+			...Object.values(CASTIRON_FALLBACK_CHAINS[CASTIRON_MINIMAX_PRESET_NAME])
+				.flat()
+				.filter(selector => selectorProvider(selector) === "nexum"),
 		];
 		for (const selector of nexumSelectors) {
 			const model = NEXUM_MODELS.get(selectorModel(selector));
@@ -115,17 +120,20 @@ describe("castiron built-in presets", () => {
 		}
 	});
 
-	test("cost priority: MiniMax high-volume roles use the cheapest model and M4 is reserved for heavy roles", () => {
+	test("cost priority: MiniMax preset assigns lower/middle/top tiers by cost", () => {
 		const minimax = getBundledModels("minimax-code").filter(model => model.reasoning && model.cost.input > 0);
 		const cheapest = Math.min(...minimax.map(model => model.cost.input + model.cost.output));
 		const cheapestIds = new Set(
 			minimax.filter(model => model.cost.input + model.cost.output === cheapest).map(model => model.id),
 		);
-		const heavyRoles = new Set(["slow", "plan", "advisor", "judge"]);
+		const topRoles = new Set(["slow", "plan", "advisor", "judge"]);
+		const middleRoles = new Set(["default", "task"]);
 		for (const [role, selector] of Object.entries(CASTIRON_MINIMAX_PRESET.modelRoles)) {
 			const id = selectorModel(selector as string);
-			if (heavyRoles.has(role)) {
+			if (topRoles.has(role)) {
 				expect(id).toBe("MiniMax-M4");
+			} else if (middleRoles.has(role)) {
+				expect(selector as string).toBe("nexum/deepseek-v4.1-flash:" + (role === "default" ? "medium" : "max"));
 			} else {
 				expect(cheapestIds.has(id), `${role} uses ${id}, want one of ${[...cheapestIds].join(", ")}`).toBe(true);
 			}
