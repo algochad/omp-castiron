@@ -77,7 +77,9 @@ jobs:
             echo "::error::packages/utils is ${version} but packages/coding-agent is ${coding_agent_version}; versions must match"
             exit 1
           fi
+          natives_version="$(node -p "require('./packages/natives/package.json').version")"
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          echo "natives_version=${natives_version}" >> "${GITHUB_OUTPUT}"
           echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
           echo "sha=${sha}" >> "${GITHUB_OUTPUT}"
           if gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1 && [ "${FORCE}" != "true" ]; then
@@ -94,14 +96,15 @@ jobs:
       - name: Install native addon for this version
         if: steps.meta.outputs.build == 'true'
         env:
-          VERSION: ${{ steps.meta.outputs.version }}
+          NATIVES_VERSION: ${{ steps.meta.outputs.natives_version }}
         run: |
           set -euo pipefail
-          # The linux-x64 native addon is version-stamped; the matching npm leaf
-          # is published with each upstream release (packages/natives version).
+          # The linux-x64 native addon is version-stamped from packages/natives;
+          # fork-only releases reuse the upstream native leaf when natives did
+          # not change. The addon and packages/natives must share a version.
           mkdir -p /tmp/native
-          npm pack "@oh-my-pi/pi-natives-linux-x64@${VERSION}" --silent --pack-destination /tmp/native
-          tar -xzf "/tmp/native/oh-my-pi-pi-natives-linux-x64-${VERSION}.tgz" -C /tmp/native
+          npm pack "@oh-my-pi/pi-natives-linux-x64@${NATIVES_VERSION}" --silent --pack-destination /tmp/native
+          tar -xzf "/tmp/native/oh-my-pi-pi-natives-linux-x64-${NATIVES_VERSION}.tgz" -C /tmp/native
           cp /tmp/native/package/pi_natives.linux-x64.node packages/natives/native/pi_natives.linux-x64.node
 
       - name: Build release binary
